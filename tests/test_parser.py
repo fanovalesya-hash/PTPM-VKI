@@ -1,9 +1,3 @@
-"""Тесты для ForumParser.
-
-Используем локальную HTML-фикстуру fixtures/quotes_page.html,
-чтобы тесты не зависели от интернета и стабильности сайта.
-"""
-
 import os
 import sqlite3
 import unittest
@@ -28,13 +22,7 @@ class TestForumParser(unittest.TestCase):
     def setUp(self) -> None:
         self.parser = ForumParser()
         self.html = load_fixture()
-
-    # ============================================================
-    # parse_html() — офлайн, на фикстуре
-    # ============================================================
-
     def test_parse_html_extracts_all_items(self) -> None:
-        """Парсит все записи из фикстуры и корректно извлекает поля."""
         data = self.parser.parse_html(self.html)
 
         self.assertEqual(len(data), 3)
@@ -49,12 +37,10 @@ class TestForumParser(unittest.TestCase):
         self.assertEqual(third["name"], "Albert Einstein")
 
     def test_parse_html_extracts_ids_from_data_attributes(self) -> None:
-        """ID берётся из data-id, если атрибут присутствует."""
         data = self.parser.parse_html(self.html)
         self.assertEqual([d["id"] for d in data], [101, 102, 103])
 
     def test_parse_html_fallback_id_when_no_attributes(self) -> None:
-        """Если data-id нет — ID берётся как порядковый номер."""
         html_no_id = self.html.replace(' data-id="101"', "")
         html_no_id = html_no_id.replace(' data-id="102"', "")
         html_no_id = html_no_id.replace(' data-id="103"', "")
@@ -63,15 +49,9 @@ class TestForumParser(unittest.TestCase):
         self.assertEqual([d["id"] for d in data], [1, 2, 3])
 
     def test_parse_html_empty_html(self) -> None:
-        """Пустая страница без .quote даёт пустой список."""
         self.assertEqual(self.parser.parse_html("<html><body></body></html>"), [])
 
-    # ============================================================
-    # save_to_db()
-    # ============================================================
-
     def test_save_to_db_persists_all_items(self) -> None:
-        """Все распарсенные записи сохраняются в БД."""
         data = self.parser.parse_html(self.html)
         repo = DatabaseRepository(":memory:")
         try:
@@ -83,7 +63,6 @@ class TestForumParser(unittest.TestCase):
             repo.close()
 
     def test_save_to_db_skips_duplicates(self) -> None:
-        """Повторное сохранение не падает, дубликаты пропускаются."""
         data = self.parser.parse_html(self.html)
         repo = DatabaseRepository(":memory:")
         try:
@@ -93,7 +72,6 @@ class TestForumParser(unittest.TestCase):
             repo.close()
 
     def test_save_to_db_raises_when_skip_duplicates_false(self) -> None:
-        """Если skip_duplicates=False — повторное сохранение падает."""
         data = self.parser.parse_html(self.html)
         repo = DatabaseRepository(":memory:")
         try:
@@ -103,25 +81,18 @@ class TestForumParser(unittest.TestCase):
         finally:
             repo.close()
 
-    # ============================================================
-    # User-Agent
-    # ============================================================
-
     def test_user_agent_header_is_set(self) -> None:
-        """Session должен содержать User-Agent."""
         self.assertIn("User-Agent", self.parser.session.headers)
         self.assertIn("Mozilla", self.parser.session.headers["User-Agent"])
 
     @patch("src.parser.requests.Session.get")
     def test_fetch_html_passes_headers(self, mock_get) -> None:
-        """fetch_html использует session.get (а значит и заголовки)."""
         mock_get.return_value.text = "<html></html>"
         mock_get.return_value.raise_for_status = lambda: None
 
         html = self.parser.fetch_html("https://example.com")
         self.assertEqual(html, "<html></html>")
         mock_get.assert_called_once()
-        # Проверяем, что User-Agent реально уходит в запросе
         self.assertIn("User-Agent", self.parser.session.headers)
 
 
